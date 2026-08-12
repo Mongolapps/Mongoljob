@@ -1,4 +1,6 @@
 .env
+*.env
+botjob.env
 __pycache__/
 *.py[cod]
 *.db

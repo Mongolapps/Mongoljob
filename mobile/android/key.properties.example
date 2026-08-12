@@ -1,0 +1,4 @@
+storeFile=../servigo-upload-key.jks
+storePassword=replace_with_keystore_password
+keyAlias=servigo-upload
+keyPassword=replace_with_key_password

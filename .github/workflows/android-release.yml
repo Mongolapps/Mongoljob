@@ -1,0 +1,58 @@
+name: ServiGo Android release
+
+on:
+  workflow_dispatch:
+
+jobs:
+  appbundle:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: bash tool/prepare_android.sh
+      - name: Validate release configuration
+        env:
+          SERVIGO_API_URL: ${{ vars.SERVIGO_API_URL }}
+          KEYSTORE_BASE64: ${{ secrets.SERVIGO_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SERVIGO_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SERVIGO_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SERVIGO_KEY_PASSWORD }}
+        run: |
+          test -n "$SERVIGO_API_URL"
+          case "$SERVIGO_API_URL" in https://*) ;; *) exit 1 ;; esac
+          test -n "$KEYSTORE_BASE64"
+          test -n "$KEYSTORE_PASSWORD"
+          test -n "$KEY_ALIAS"
+          test -n "$KEY_PASSWORD"
+      - name: Configure release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SERVIGO_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SERVIGO_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SERVIGO_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SERVIGO_KEY_PASSWORD }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/servigo-upload-key.jks
+          {
+            echo 'storeFile=../servigo-upload-key.jks'
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - name: Build signed Play Store bundle
+        env:
+          SERVIGO_API_URL: ${{ vars.SERVIGO_API_URL }}
+        run: flutter build appbundle --release --dart-define=SERVIGO_API_URL="$SERVIGO_API_URL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: servigo-release-aab
+          path: mobile/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
