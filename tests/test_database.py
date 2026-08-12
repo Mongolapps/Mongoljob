@@ -111,6 +111,12 @@ class DatabaseTests(unittest.TestCase):
         self.assertIn("job_type", job_columns)
         self.assertIn("plan", job_columns)
         self.assertIn("views", job_columns)
+        with database.connect() as conn:
+            business_columns = {
+                row["name"] for row in conn.execute("PRAGMA table_info(businesses)")
+            }
+        self.assertIn("category", business_columns)
+        self.assertIn("description", business_columns)
 
 
 if __name__ == "__main__":

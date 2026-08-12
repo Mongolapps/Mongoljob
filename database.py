@@ -48,8 +48,10 @@ def init_db() -> None:
                 owner_id INTEGER NOT NULL UNIQUE,
                 owner_username TEXT,
                 name TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT '',
                 phone TEXT NOT NULL,
                 location TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL DEFAULT 'pending',
                 verified INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
@@ -112,6 +114,21 @@ def init_db() -> None:
                 approved_at TEXT
             );
 
+            CREATE TABLE IF NOT EXISTS auth_codes (
+                user_id INTEGER PRIMARY KEY,
+                code_hash TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                expires_at TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
             """
         )
         _migrate_schema(conn)
@@ -125,6 +142,8 @@ def init_db() -> None:
                 ON matches(status, job_id, created_at);
             CREATE INDEX IF NOT EXISTS idx_matches_applicant
                 ON matches(applicant_id, status, created_at);
+            CREATE INDEX IF NOT EXISTS idx_sessions_user
+                ON sessions(user_id, expires_at);
             """
         )
 
@@ -163,6 +182,8 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         "businesses",
         {
             "owner_username": "TEXT",
+            "category": "TEXT NOT NULL DEFAULT ''",
+            "description": "TEXT NOT NULL DEFAULT ''",
             "status": "TEXT NOT NULL DEFAULT 'pending'",
             "verified": "INTEGER NOT NULL DEFAULT 0",
             "created_at": "TEXT NOT NULL DEFAULT ''",
@@ -300,24 +321,27 @@ def save_business(data: dict[str, Any]) -> int:
         if existing:
             conn.execute(
                 """
-                UPDATE businesses SET owner_username=?, name=?, phone=?, location=?,
-                    status='pending', updated_at=? WHERE owner_id=?
+                UPDATE businesses SET owner_username=?, name=?, category=?, phone=?,
+                    location=?, description=?, status='pending', updated_at=? WHERE owner_id=?
                 """,
                 (
-                    data.get("owner_username"), data["name"], data["phone"],
-                    data["location"], now, data["owner_id"],
+                    data.get("owner_username"), data["name"], data.get("category", ""),
+                    data["phone"], data["location"], data.get("description", ""),
+                    now, data["owner_id"],
                 ),
             )
             return int(existing["id"])
         cur = conn.execute(
             """
             INSERT INTO businesses (
-                owner_id, owner_username, name, phone, location, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                owner_id, owner_username, name, category, phone, location,
+                description, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 data["owner_id"], data.get("owner_username"), data["name"],
-                data["phone"], data["location"], now, now,
+                data.get("category", ""), data["phone"], data["location"],
+                data.get("description", ""), now, now,
             ),
         )
         return int(cur.lastrowid)
@@ -362,7 +386,10 @@ def get_job(job_id: int, increment_view: bool = False) -> sqlite3.Row | None:
     expire_promotions()
     if increment_view:
         with connect() as conn:
-            conn.execute("UPDATE jobs SET views=views+1 WHERE id=?", (job_id,))
+            conn.execute(
+                "UPDATE jobs SET views=views+1 WHERE id=? AND status='approved'",
+                (job_id,),
+            )
     return _one(
         """
         SELECT j.*, b.name AS company, b.phone AS business_phone,
@@ -374,7 +401,13 @@ def get_job(job_id: int, increment_view: bool = False) -> sqlite3.Row | None:
     )
 
 
-def list_jobs(job_type: str | None = None, category: str | None = None, limit: int = 20) -> list[sqlite3.Row]:
+def list_jobs(
+    job_type: str | None = None,
+    category: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+    search: str | None = None,
+) -> list[sqlite3.Row]:
     expire_promotions()
     clauses = ["j.status='approved'"]
     params: list[Any] = []
@@ -384,17 +417,128 @@ def list_jobs(job_type: str | None = None, category: str | None = None, limit: i
     if category:
         clauses.append("j.category=?")
         params.append(category)
-    params.append(limit)
+    if search:
+        clauses.append(
+            "(j.title LIKE ? OR j.requirements LIKE ? OR "
+            "j.location LIKE ? OR b.name LIKE ?)"
+        )
+        pattern = f"%{search.strip()}%"
+        params.extend([pattern, pattern, pattern, pattern])
+    params.extend([limit, offset])
     return _all(
         f"""
         SELECT j.*, b.name AS company, b.verified AS business_verified
         FROM jobs j JOIN businesses b ON b.id=j.business_id
         WHERE {' AND '.join(clauses)}
         ORDER BY CASE j.plan WHEN 'vip' THEN 0 WHEN 'premium' THEN 1 ELSE 2 END,
-                 j.created_at DESC LIMIT ?
+                 j.created_at DESC LIMIT ? OFFSET ?
         """,
         params,
     )
+
+
+def count_jobs(
+    job_type: str | None = None,
+    category: str | None = None,
+    search: str | None = None,
+) -> int:
+    clauses = ["j.status='approved'"]
+    params: list[Any] = []
+    if job_type:
+        clauses.append("j.job_type=?")
+        params.append(job_type)
+    if category:
+        clauses.append("j.category=?")
+        params.append(category)
+    if search:
+        clauses.append(
+            "(j.title LIKE ? OR j.requirements LIKE ? OR "
+            "j.location LIKE ? OR b.name LIKE ?)"
+        )
+        pattern = f"%{search.strip()}%"
+        params.extend([pattern, pattern, pattern, pattern])
+    row = _one(
+        f"""
+        SELECT COUNT(*) AS total
+        FROM jobs j JOIN businesses b ON b.id=j.business_id
+        WHERE {' AND '.join(clauses)}
+        """,
+        params,
+    )
+    return int(row["total"]) if row else 0
+
+
+def list_job_categories() -> list[str]:
+    rows = _all(
+        """
+        SELECT DISTINCT category FROM jobs
+        WHERE status='approved' AND category!=''
+        ORDER BY category
+        """
+    )
+    return [str(row["category"]) for row in rows]
+
+
+def save_auth_code(user_id: int, code_hash: str, expires_at: str) -> None:
+    now = utc_now()
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO auth_codes(user_id, code_hash, expires_at, attempts, created_at)
+            VALUES (?, ?, ?, 0, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                code_hash=excluded.code_hash,
+                expires_at=excluded.expires_at,
+                attempts=0,
+                created_at=excluded.created_at
+            """,
+            (user_id, code_hash, expires_at, now),
+        )
+
+
+def get_auth_code(user_id: int) -> sqlite3.Row | None:
+    return _one("SELECT * FROM auth_codes WHERE user_id=?", (user_id,))
+
+
+def increment_auth_attempts(user_id: int) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE auth_codes SET attempts=attempts+1 WHERE user_id=?",
+            (user_id,),
+        )
+
+
+def delete_auth_code(user_id: int) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM auth_codes WHERE user_id=?", (user_id,))
+
+
+def create_session(token_hash: str, user_id: int, expires_at: str) -> None:
+    now = utc_now()
+    with connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE expires_at<=?", (now,))
+        conn.execute(
+            """
+            INSERT INTO sessions(token_hash, user_id, expires_at, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (token_hash, user_id, expires_at, now),
+        )
+
+
+def get_session(token_hash: str) -> sqlite3.Row | None:
+    now = utc_now()
+    with connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE expires_at<=?", (now,))
+        return conn.execute(
+            "SELECT * FROM sessions WHERE token_hash=? AND expires_at>?",
+            (token_hash, now),
+        ).fetchone()
+
+
+def delete_session(token_hash: str) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE token_hash=?", (token_hash,))
 
 
 def list_employer_jobs(employer_id: int) -> list[sqlite3.Row]:

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import re
@@ -548,4 +549,5 @@ if __name__ == "__main__":
     validate_config()
     init_db()
     logger.info("ServiGo started")
+    asyncio.set_event_loop(asyncio.new_event_loop())
     build_app().run_polling(drop_pending_updates=True)
