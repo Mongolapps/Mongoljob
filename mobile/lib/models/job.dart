@@ -29,17 +29,36 @@ class Job {
 
   factory Job.fromJson(Map<String, dynamic> json) {
     return Job(
-      id: json['id'] as int,
-      title: json['title'] as String? ?? '',
-      category: json['category'] as String? ?? '',
-      salary: json['salary'] as String? ?? '',
-      location: json['location'] as String? ?? '',
-      schedule: json['schedule'] as String? ?? '',
-      jobType: json['job_type'] as String? ?? '',
-      requirements: json['requirements'] as String? ?? '',
-      plan: json['plan'] as String? ?? 'free',
-      company: json['company'] as String? ?? '',
-      businessVerified: (json['business_verified'] as int? ?? 0) == 1,
+      id: _asInt(json['id']),
+      title: _asText(json['title']),
+      category: _asText(json['category']),
+      salary: _asText(json['salary']),
+      location: _asText(json['location']),
+      schedule: _asText(json['schedule']),
+      jobType: _asText(json['job_type']),
+      requirements: _asText(json['requirements']),
+      plan: _asText(json['plan'], fallback: 'free'),
+      company: _asText(json['company']),
+      businessVerified: _asBool(json['business_verified']),
     );
+  }
+
+  static String _asText(dynamic value, {String fallback = ''}) {
+    if (value == null) return fallback;
+    if (value is List) {
+      return value.map((item) => item.toString()).join(', ');
+    }
+    return value.toString();
+  }
+
+  static int _asInt(dynamic value) {
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  static bool _asBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    return value?.toString().toLowerCase() == 'true';
   }
 }

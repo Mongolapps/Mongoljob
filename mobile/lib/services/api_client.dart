@@ -40,13 +40,51 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> _decode(http.Response response) async {
-    final body = response.bodyBytes.isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    Map<String, dynamic> body;
+    try {
+      final decoded = response.bodyBytes.isEmpty
+          ? <String, dynamic>{}
+          : jsonDecode(utf8.decode(response.bodyBytes));
+      body = decoded is Map<String, dynamic>
+          ? decoded
+          : <String, dynamic>{'detail': decoded};
+    } on FormatException {
+      body = const <String, dynamic>{};
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException(body['detail'] as String? ?? 'Серверийн алдаа гарлаа.');
+      throw ApiException(_errorMessage(body['detail']));
     }
     return body;
+  }
+
+  String _errorMessage(dynamic detail) {
+    if (detail is String && detail.trim().isNotEmpty) return detail;
+
+    if (detail is List) {
+      final messages = detail.map((item) {
+        if (item is Map) {
+          final location = item['loc'];
+          final field = location is List && location.isNotEmpty
+              ? location.last.toString()
+              : '';
+          final message = item['msg']?.toString() ?? '';
+          if (field.isNotEmpty && message.isNotEmpty) return '$field: $message';
+          if (message.isNotEmpty) return message;
+        }
+        return item.toString();
+      }).where((message) => message.trim().isNotEmpty).join('\n');
+
+      if (messages.isNotEmpty) return messages;
+    }
+
+    if (detail is Map) {
+      final message = detail['message'] ?? detail['msg'];
+      if (message != null && message.toString().trim().isNotEmpty) {
+        return message.toString();
+      }
+    }
+
+    return 'Серверийн алдаа гарлаа. Дахин оролдоно уу.';
   }
 
   Future<void> requestLoginCode(int telegramId) async {
