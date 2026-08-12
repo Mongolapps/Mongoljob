@@ -95,9 +95,9 @@ class _JobsScreenState extends State<JobsScreen> {
                           ),
                       ],
                       onSubmitted: (_) => setState(_reload),
-                      elevation: const MaterialStatePropertyAll(1),
-                      backgroundColor: const MaterialStatePropertyAll(Colors.white),
-                      padding: const MaterialStatePropertyAll(
+                      elevation: const WidgetsStatePropertyAll(1),
+                      backgroundColor: const WidgetsStatePropertyAll(Colors.white),
+                      padding: const WidgetsStatePropertyAll(
                         EdgeInsets.symmetric(horizontal: 16),
                       ),
                     ),
