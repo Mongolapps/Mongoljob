@@ -4,7 +4,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-DB_PATH = os.getenv("SIGNAL_DATABASE_PATH", "/data/signal_bot.db")
+# Tests can override this value directly. In normal runs the environment is read
+# when a connection is opened, after python-dotenv has loaded the local .env file.
+DB_PATH: str | Path | None = None
 
 
 class DailySignalLimitReached(RuntimeError):
@@ -20,9 +22,10 @@ def utc_now() -> str:
 
 
 def connect() -> sqlite3.Connection:
-    if DB_PATH != ":memory:":
-        Path(DB_PATH).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, timeout=30)
+    db_path = DB_PATH or os.getenv("SIGNAL_DATABASE_PATH", "/data/signal_bot.db")
+    if db_path != ":memory:":
+        Path(db_path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(db_path, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")

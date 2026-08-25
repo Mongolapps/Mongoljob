@@ -1,7 +1,9 @@
+import os
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 import signal_database as db
 
@@ -46,6 +48,18 @@ class SignalDatabaseTests(unittest.TestCase):
         self.assertTrue(db.set_vip_status(123, "approved", 99))
         self.assertFalse(db.set_vip_status(123, "approved", 99))
         self.assertEqual(db.vip_counts()["approved"], 1)
+
+    def test_environment_path_is_read_when_connection_opens(self):
+        environment_path = Path(self.temp_dir.name) / "from-env.db"
+        db.DB_PATH = None
+
+        with patch.dict(
+            os.environ,
+            {"SIGNAL_DATABASE_PATH": str(environment_path)},
+        ):
+            db.init_db()
+
+        self.assertTrue(environment_path.exists())
 
     def test_three_signal_daily_limit_is_atomic(self):
         ids = [self.create_signal(number) for number in range(1, 4)]

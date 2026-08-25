@@ -4,8 +4,11 @@ import subprocess
 import sys
 import time
 
+from dotenv import load_dotenv
+
 
 def command_set() -> list[list[str]]:
+    load_dotenv()
     port = os.getenv("PORT", "8000")
     return [
         [sys.executable, "signal_bot.py"],
@@ -37,6 +40,7 @@ def stop_all(processes: list[subprocess.Popen[bytes]]) -> None:
 
 
 def main() -> int:
+    load_dotenv()
     processes = [subprocess.Popen(command) for command in command_set()]
 
     def shutdown(signum: int, _: object) -> None:

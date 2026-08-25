@@ -40,6 +40,36 @@ The bot must be an administrator in both channels.
 5. Railway starts `python signal_service.py` and checks `/health`.
 6. Use only one polling service for a given `BOT_TOKEN`.
 
+## Termux setup
+
+Do not run Railway and Termux with the same `BOT_TOKEN` at the same time.
+
+```bash
+pkg update -y
+pkg install -y git
+git clone -b feature/signal-bot-v1 https://github.com/Mongolapps/Mongoljob.git
+cd Mongoljob
+bash termux/setup_signal_bot.sh
+bash termux/signal_bot.sh start
+```
+
+The setup asks for the bot token, admin ID, public channel and private VIP
+channel ID. It stores them in a permission-restricted `.env` file and uses a
+Termux-writable database path. Add the bot as an administrator in both Telegram
+channels before starting it.
+
+Useful commands:
+
+```bash
+bash termux/signal_bot.sh status
+bash termux/signal_bot.sh logs
+bash termux/signal_bot.sh restart
+bash termux/signal_bot.sh stop
+```
+
+Detach from the log screen with `Ctrl+b`, then `d`. Disable Android battery
+optimization for Termux; force-stopping Termux also stops the bot.
+
 ## Verification limitation
 
 This MVP cannot infer a completed registration from a referral-link click alone.
