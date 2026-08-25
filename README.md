@@ -1,4 +1,11 @@
-# ServiGo v3
+# ServiGo v3 / Signal Bot migration branch
+
+The existing ServiGo code remains in this repository. The
+`feature/signal-bot-v1` branch adds a separate PRO SIGNALS VIP runtime and points
+Railway at `signal_service.py`. See [SIGNAL_BOT.md](SIGNAL_BOT.md) for the new
+referral, VIP approval, three-signals-per-day and proof-screenshot workflow.
+
+The ServiGo documentation below describes the preserved legacy application.
 
 Telegram job matching bot for job seekers and employers.
 
