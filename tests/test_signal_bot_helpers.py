@@ -1,7 +1,9 @@
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 import signal_bot
+from telegram import InlineKeyboardMarkup, ReplyKeyboardRemove
 
 
 class SignalBotHelperTests(unittest.TestCase):
@@ -57,6 +59,21 @@ class SignalBotHelperTests(unittest.TestCase):
             self.assertRaisesRegex(RuntimeError, "DAILY_SIGNAL_LIMIT=3"),
         ):
             signal_bot.validate_config()
+
+
+class SignalBotStartTests(unittest.IsolatedAsyncioTestCase):
+    async def test_start_removes_legacy_reply_keyboard_before_inline_menu(self):
+        reply_text = AsyncMock()
+        update = SimpleNamespace(
+            effective_message=SimpleNamespace(reply_text=reply_text)
+        )
+
+        await signal_bot.start(update, SimpleNamespace())
+
+        self.assertEqual(reply_text.await_count, 2)
+        cleanup_call, welcome_call = reply_text.await_args_list
+        self.assertIsInstance(cleanup_call.kwargs["reply_markup"], ReplyKeyboardRemove)
+        self.assertIsInstance(welcome_call.kwargs["reply_markup"], InlineKeyboardMarkup)
 
 
 if __name__ == "__main__":

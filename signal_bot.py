@@ -6,7 +6,12 @@ from datetime import datetime, timedelta, timezone
 from html import escape
 
 from dotenv import load_dotenv
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    ReplyKeyboardRemove,
+    Update,
+)
 from telegram.constants import ParseMode
 from telegram.error import TelegramError
 from telegram.ext import (
@@ -209,6 +214,13 @@ def promo_text() -> str:
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    # The previous job-bot version left a persistent ReplyKeyboardMarkup in
+    # existing chats. Inline keyboards do not replace it, so explicitly remove
+    # it before showing the signal-bot menu.
+    await update.effective_message.reply_text(
+        "✅ Хуучин ажлын цэс устлаа.",
+        reply_markup=ReplyKeyboardRemove(),
+    )
     await update.effective_message.reply_text(
         "👑 <b>PRO SIGNALS VIP</b>\n\n"
         "ExpertOption-д referral холбоосоор бүртгүүлээд "
