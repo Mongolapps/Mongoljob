@@ -1,1 +1,1 @@
-web: python service.py
+web: python signal_service.py
