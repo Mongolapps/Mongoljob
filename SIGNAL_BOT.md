@@ -55,8 +55,9 @@ bash termux/signal_bot.sh start
 
 The setup asks for the bot token, admin ID, public channel and private VIP
 channel ID. It stores them in a permission-restricted `.env` file and uses a
-Termux-writable database path. Add the bot as an administrator in both Telegram
-channels before starting it.
+Termux-writable database path. Termux installs only the bot dependencies from
+`requirements-termux.txt`; the FastAPI health server is Railway-only. Add the
+bot as an administrator in both Telegram channels before starting it.
 
 Useful commands:
 

@@ -16,7 +16,7 @@ pkg install -y python git tmux
 echo "[2/4] Python орчин бэлдэж байна..."
 python -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements-termux.txt
 
 echo "[3/4] Telegram тохиргоо оруулна. BOT_TOKEN дэлгэцэнд харагдахгүй."
 read -r -s -p "BOT_TOKEN: " bot_token

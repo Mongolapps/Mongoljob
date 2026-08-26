@@ -31,7 +31,7 @@ run_foreground() {
   }
   trap cleanup EXIT
 
-  .venv/bin/python signal_service.py
+  .venv/bin/python signal_bot.py
 }
 
 case "${1:-status}" in
