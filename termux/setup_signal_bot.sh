@@ -14,7 +14,7 @@ pkg update -y
 pkg install -y python git tmux
 
 echo "[2/4] Python орчин бэлдэж байна..."
-python -m venv .venv
+python -m venv --clear .venv
 .venv/bin/python -m pip install --upgrade pip
 .venv/bin/python -m pip install -r requirements-termux.txt
 
